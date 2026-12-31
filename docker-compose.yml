@@ -60,6 +60,7 @@ services:
       - ./.env:/var/www/html/.env:ro
       - vendor:/var/www/html/vendor
       - writable:/var/www/html/writable
+    secrets: [firebase_service_account]
     networks: [aaib]
     healthcheck:
       # Application and database
@@ -126,3 +127,6 @@ volumes:
 secrets:
   db_root_password:
     file: ./docker/secrets/db_root_password.txt
+  # Push messages to phones (docs/MOBILE-SETUP.md). The default is an empty file: switched off.
+  firebase_service_account:
+    file: ${FIREBASE_KEY_FILE:-./docker/secrets/.gitkeep}

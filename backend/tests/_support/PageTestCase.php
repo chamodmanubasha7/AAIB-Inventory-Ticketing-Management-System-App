@@ -44,7 +44,7 @@ abstract class PageTestCase extends AppTestCase
         $routes = service('routes')->loadRoutes();
         $lists  = [];
         foreach (array_keys($routes->getRoutes('GET')) as $path) {
-            if (! str_contains($path, '(') && ! in_array($path, ['api/files/logo', 'api/maintenance/form'], true)) {
+            if (! str_contains($path, '(') && ! in_array($path, ['api/files/logo', 'api/maintenance/form', 'api/asset-lookup'], true)) {
                 $lists[substr($path, 4)] = array_map(static fn ($p) => explode(',', substr($p, 5)), array_filter($routes->getFiltersForRoute($path, 'GET'), static fn ($x) => str_starts_with((string) $x, 'perm:')));
             }
         }

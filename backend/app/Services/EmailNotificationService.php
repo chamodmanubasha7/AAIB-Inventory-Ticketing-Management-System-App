@@ -31,7 +31,7 @@ class EmailNotificationService extends BaseService
     ];
 
     /** Text of these stays inside the application, where the permission of the reader is checked. */
-    private const CONFIDENTIAL = ['ticket_note' => 'Sign in to read the internal note.'];
+    public const CONFIDENTIAL = ['ticket_note' => 'Sign in to read the internal note.'];
 
     public static function templateOf(string $type): string
     {

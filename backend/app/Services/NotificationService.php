@@ -41,11 +41,12 @@ class NotificationService extends BaseService
         }
         $category = self::categoryOf($type);
         $mailTo   = $this->wantEmail(array_keys($ids), $type, $category);
+        $pushTo   = service('push')->reachable(array_keys($ids));
         $rows     = [];
         foreach (array_keys($ids) as $id) {
             $rows[] = [
                 'user_id' => $id, 'type' => $type, 'category' => $category, 'title' => mb_substr($title, 0, 150), 'message' => mb_substr($message, 0, 500),
-                'link' => $link, 'event_key' => $event, 'email_status' => isset($mailTo[$id]) ? 'queued' : 'none', 'created_at' => $this->now(),
+                'link' => $link, 'event_key' => $event, 'email_status' => isset($mailTo[$id]) ? 'queued' : 'none', 'push_status' => isset($pushTo[$id]) ? 'queued' : 'none', 'created_at' => $this->now(),
             ];
         }
 
@@ -132,7 +133,7 @@ class NotificationService extends BaseService
     public function cleanUp(): int
     {
         $before = date('Y-m-d H:i:s', strtotime('-' . max(30, (int) service('settings')->get('notification_retention_days')) . ' days'));
-        $this->db->table('notifications')->where('created_at <', $before)->where('(read_at IS NOT NULL OR archived_at IS NOT NULL)', null, false)->where('email_status !=', 'queued')->delete();
+        $this->db->table('notifications')->where('created_at <', $before)->where('(read_at IS NOT NULL OR archived_at IS NOT NULL)', null, false)->where('email_status !=', 'queued')->where('push_status !=', 'queued')->delete();
         $n = $this->db->affectedRows();
         $this->db->table('notification_logs')->where('created_at <', $before)->delete();
         $this->db->table('scheduled_notification_logs')->where('started_at <', $before)->where('finished_at <', $before)->delete();

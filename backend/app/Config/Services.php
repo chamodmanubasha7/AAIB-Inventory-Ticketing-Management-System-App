@@ -53,6 +53,16 @@ class Services extends BaseService
         return $getShared ? static::getSharedInstance('mailer') : new \App\Services\EmailNotificationService();
     }
 
+    public static function push(bool $getShared = true): \App\Services\PushNotificationService
+    {
+        return $getShared ? static::getSharedInstance('push') : new \App\Services\PushNotificationService();
+    }
+
+    public static function mobileDevices(bool $getShared = true): \App\Services\MobileDeviceService
+    {
+        return $getShared ? static::getSharedInstance('mobileDevices') : new \App\Services\MobileDeviceService();
+    }
+
     public static function backup(bool $getShared = true): \App\Services\BackupService
     {
         return $getShared ? static::getSharedInstance('backup') : new \App\Services\BackupService();

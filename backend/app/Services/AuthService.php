@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use CodeIgniter\HTTP\RequestInterface;
+
 /** Signed-in user, permission checks and the password reset workflow. */
 class AuthService extends BaseService
 {
@@ -13,8 +15,35 @@ class AuthService extends BaseService
     private ?array $permissions = null;
     private bool $loaded        = false;
     private ?int $viewBranch    = null;
+    private ?array $device      = null;
 
     public function attempt(string $email, string $password): bool
+    {
+        if (! $user = $this->verify($email, $password)) {
+            return false;
+        }
+        $this->startSession($user);
+        service('audit')->log('login', 'auth', (int) $user['id'], 'Signed in');
+
+        return true;
+    }
+
+    /** Signs in the mobile application. Returns its token, or NULL when the account or password is wrong. */
+    public function attemptMobile(string $email, string $password, string $device, string $platform, ?string $version): ?string
+    {
+        if (! $user = $this->verify($email, $password)) {
+            return null;
+        }
+        $this->reset();
+        [$this->device, $token] = service('mobileDevices')->register((int) $user['id'], $device, $platform, $version);
+        $this->load((int) $user['id']);
+        service('audit')->log('login', 'auth', (int) $user['id'], 'Signed in on the phone ' . $device);
+
+        return $token;
+    }
+
+    /** The account, when the password is right and it is active */
+    private function verify(string $email, string $password): ?array
     {
         $user = $this->db->table('users')->where('email', $email)->get()->getRowArray();
 
@@ -24,7 +53,7 @@ class AuthService extends BaseService
         if (! $user || ! $valid || $user['status'] !== 'active') {
             service('audit')->log('login_failed', 'auth', $user ? (int) $user['id'] : null, 'Failed login for ' . $email);
 
-            return false;
+            return null;
         }
 
         $changes = ['last_login_at' => $this->now()];
@@ -32,10 +61,20 @@ class AuthService extends BaseService
             $changes['password_hash'] = $user['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
         }
         $this->update('users', (int) $user['id'], $changes);
-        $this->startSession($user);
-        service('audit')->log('login', 'auth', (int) $user['id'], 'Signed in');
 
-        return true;
+        return $user;
+    }
+
+    /** The token of the mobile application, or NULL for a browser */
+    public static function bearerToken(RequestInterface $request): ?string
+    {
+        return preg_match('/^Bearer +(\S+)$/Di', trim($request->getHeaderLine('Authorization')), $m) ? $m[1] : null;
+    }
+
+    /** The phone that sent this request; NULL for a browser */
+    public function deviceId(): ?int
+    {
+        return $this->user() && $this->device ? (int) $this->device['id'] : null;
     }
 
     private function startSession(array $user): void
@@ -49,6 +88,12 @@ class AuthService extends BaseService
     {
         if ($this->id()) {
             service('audit')->log('logout', 'auth', $this->id(), 'Signed out');
+        }
+        if ($id = $this->deviceId()) {
+            $this->db->table('mobile_devices')->where('id', $id)->delete();
+            $this->reset();
+
+            return;
         }
         $this->forgetBrowser();
         session()->remove(['user_id', 'auth_mark']);
@@ -114,12 +159,13 @@ class AuthService extends BaseService
     public function deleteExpiredTokens(): void
     {
         $this->db->table('remember_tokens')->where('expires_at <', $this->now())->delete();
+        service('mobileDevices')->deleteExpired();
     }
 
     /** Forgets cached data, e.g. after the profile or role changed. */
     public function reset(): void
     {
-        $this->user   = $this->permissions = $this->viewBranch = null;
+        $this->user   = $this->permissions = $this->viewBranch = $this->device = null;
         $this->loaded = false;
     }
 
@@ -132,6 +178,13 @@ class AuthService extends BaseService
         if (is_cli() && ENVIRONMENT !== 'testing') {
             return null;
         }
+        // A request with a token counts only by its token. The cookie is not looked at: see CsrfFilter.
+        $token = self::bearerToken(service('request'));
+        if ($token !== null) {
+            $this->device = service('mobileDevices')->find($token);
+
+            return $this->device ? $this->load((int) $this->device['user_id']) : null;
+        }
         if (! session('user_id')) {
             $resumed      = $this->resume();
             $this->loaded = true; // startSession() cleared it
@@ -139,14 +192,21 @@ class AuthService extends BaseService
                 return null;
             }
         }
-        $id   = session('user_id');
-        $user = $this->db->table('users u')
+
+        return $this->load((int) session('user_id'), (string) session('auth_mark'));
+    }
+
+    /** @param string|null $mark of the session; a phone has none, its token is deleted when the password changes */
+    private function load(int $id, ?string $mark = null): ?array
+    {
+        $this->loaded = true;
+        $user         = $this->db->table('users u')
             ->select('u.*, r.slug role_slug, r.name role_name, b.name branch_name, d.name department_name')
             ->join('roles r', 'r.id = u.role_id')->join('branches b', 'b.id = u.branch_id')->join('departments d', 'd.id = u.department_id', 'left')
             ->where('u.id', $id)->get()->getRowArray();
 
         // Deactivated accounts and sessions from before a password change stop working at once.
-        if (! $user || $user['status'] !== 'active' || ! hash_equals($this->mark($user['password_hash']), (string) session('auth_mark'))) {
+        if (! $user || $user['status'] !== 'active' || ($mark !== null && ! hash_equals($this->mark($user['password_hash']), $mark))) {
             return null;
         }
         unset($user['password_hash']);
@@ -217,7 +277,13 @@ class AuthService extends BaseService
         $this->update('users', $userId, ['password_hash' => $hash, 'must_change_password' => (int) $mustChange, 'updated_at' => $this->now()]);
         $this->db->table('password_resets')->where('user_id', $userId)->where('used_at', null)->update(['used_at' => $this->now()]);
         $this->forgetAllBrowsers($userId);
-        if ((int) session('user_id') === $userId) {
+        service('mobileDevices')->revokeAll($userId, $this->deviceId());
+        if ($this->deviceId()) {
+            $device       = $this->device;
+            $this->reset();
+            $this->device = $device;
+            $this->load((int) $device['user_id']);
+        } elseif ((int) session('user_id') === $userId) {
             session()->regenerate(true);
             session()->set('auth_mark', $this->mark($hash));
             $this->reset();

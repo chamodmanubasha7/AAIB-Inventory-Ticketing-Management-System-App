@@ -39,6 +39,7 @@ class SettingsService extends BaseService
         'schedule_low_stock'          => '60',
         'schedule_warranty'           => '1440',
         'schedule_emails'             => '1',
+        'schedule_push'               => '1',
         'schedule_cleanup'            => '1440',
         'schedule_backup'             => '1440',
         'backup_keep_days'            => '14',   // automatic backups are removed after this time

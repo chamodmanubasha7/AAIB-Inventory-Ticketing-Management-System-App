@@ -18,6 +18,7 @@ class SchedulerService extends BaseService
         'low_stock'          => ['Low-stock warnings', 'schedule_low_stock'],
         'warranty'           => ['Warranty reminders', 'schedule_warranty'],
         'emails'             => ['Send e-mails', 'schedule_emails'],
+        'push'               => ['Send push messages to phones', 'schedule_push'],
         'cleanup'            => ['Remove old notifications and logs', 'schedule_cleanup'],
         'backup'             => ['Back up the database and files', 'schedule_backup'],
     ];
@@ -89,6 +90,13 @@ class SchedulerService extends BaseService
             case 'tickets':            return [service('sla')->sendReminders(), null];
             case 'low_stock':          return [service('stock')->sendLowStockWarnings(), null];
             case 'warranty':           return [service('assets')->sendWarrantyReminders(), null];
+            case 'push':
+                if ($problem = service('push')->problem()) {
+                    return [0, $problem];
+                }
+                [$sent, $failed] = service('push')->deliverQueued();
+
+                return [$sent, $failed ? "{$failed} failed" : null];
             case 'cleanup':
                 service('auth')->deleteExpiredTokens();
                 $this->deleteOldLogs();

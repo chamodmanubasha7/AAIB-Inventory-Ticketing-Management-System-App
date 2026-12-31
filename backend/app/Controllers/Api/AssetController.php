@@ -80,6 +80,29 @@ class AssetController extends BaseController
             + $this->paged(model(AssetHistoryModel::class)->search($f + ['asset_id' => (string) $id])));
     }
 
+    /**
+     * Finds one asset by the number or serial number that the phone has scanned. Whoever may see the register gets the
+     * record; others only what the catalogue shows, for equipment of their branch or in their hands.
+     */
+    public function lookup()
+    {
+        $code = $this->request->getGet('code');
+        $code = is_string($code) ? trim($code) : '';
+        if ($code === '' || mb_strlen($code) > 100) {
+            throw new \App\Exceptions\ApiException(422, 'Scan or enter an asset number.', 'invalid', ['code' => 'Scan or enter an asset number.']);
+        }
+        $auth = service('auth');
+        $rows = model(AssetModel::class)->detailed()->groupStart()->where('assets.asset_code', $code)->orWhere('assets.serial_number', $code)->groupEnd()->orderBy('assets.id')->findAll(20);
+        $rows = array_values(array_filter($rows, static fn ($a) => $auth->inScope($a['branch_id']) || (int) $a['branch_id'] === (int) $auth->user()['branch_id'] || (int) $a['holder_id'] === $auth->id()));
+        $a    = $this->must($rows[0] ?? null);
+        $full = can('assets.view') && $auth->inScope($a['branch_id']);
+        $mine = (int) $a['holder_id'] === $auth->id();
+        $show = ['id', 'asset_code', 'name', 'description', 'model', 'manufacturer', 'serial_number', 'asset_condition', 'status', 'category_name', 'branch_name', 'location_name'];
+
+        return $this->ok(['a' => array_intersect_key($a, array_flip($full ? [...$show, 'warranty_expiry', 'department_name', 'holder_name'] : $show)), 'full' => $full, 'mine' => $mine,
+            'requestable' => can('requests.create') && $a['status'] === 'available' && $a['is_active'] && (int) $a['branch_id'] === (int) $auth->user()['branch_id']]);
+    }
+
     /** Free equipment an ordinary employee may request. */
     public function catalogue()
     {

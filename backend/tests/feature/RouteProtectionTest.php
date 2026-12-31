@@ -61,6 +61,6 @@ final class RouteProtectionTest extends AppTestCase
             }
         }
         ksort($public);
-        $this->assertSame(['GET api/app', 'GET api/auth/reset-password/([a-zA-Z0-9]+)', 'GET api/files/logo', 'GET api/health', 'POST api/auth/forgot-password', 'POST api/auth/login', 'POST api/auth/reset-password'], array_keys($public));
+        $this->assertSame(['GET api/app', 'GET api/auth/reset-password/([a-zA-Z0-9]+)', 'GET api/files/logo', 'GET api/health', 'POST api/auth/forgot-password', 'POST api/auth/login', 'POST api/auth/mobile/forgot-password', 'POST api/auth/mobile/login', 'POST api/auth/reset-password'], array_keys($public));
     }
 }

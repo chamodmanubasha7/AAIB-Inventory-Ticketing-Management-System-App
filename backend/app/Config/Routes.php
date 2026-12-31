@@ -21,6 +21,8 @@ $routes->group('api', static function (RouteCollection $routes) {
     $routes->get('app', 'SystemController::app');
     $routes->get('files/logo', 'FileController::logo');
     $routes->post('auth/login', 'AuthController::login');
+    $routes->post('auth/mobile/login', 'AuthController::mobileLogin');
+    $routes->post('auth/mobile/forgot-password', 'AuthController::forgotPassword');
     $routes->post('auth/forgot-password', 'AuthController::forgotPassword');
     $routes->get('auth/reset-password/(:alphanum)', 'AuthController::checkReset/$1');
     $routes->post('auth/reset-password', 'AuthController::resetPassword');
@@ -30,6 +32,11 @@ $routes->group('api', ['filter' => 'auth'], static function (RouteCollection $ro
     $routes->get('auth/me', 'AuthController::me');
     $routes->post('auth/logout', 'AuthController::logout');
     $routes->post('auth/change-password', 'ProfileController::savePassword');
+
+    // Mobile application: phones of the signed-in user
+    $routes->get('auth/devices', 'MobileController::index');
+    $routes->delete('auth/devices/(:num)', 'MobileController::revoke/$1');
+    $routes->put('auth/push-token', 'MobileController::pushToken');
 
     // Dashboards
     $routes->get('dashboard/summary', 'DashboardController::index');
@@ -115,6 +122,7 @@ $routes->group('api', ['filter' => 'auth'], static function (RouteCollection $ro
     $routes->get('categories/(:num)', 'CategoryController::show/$1', ['filter' => 'perm:categories.manage,assets.view']);
 
     // Inventory
+    $routes->get('asset-lookup', 'AssetController::lookup', ['filter' => 'perm:assets.view,assets.catalogue']);
     $routes->get('catalogue', 'AssetController::catalogue', ['filter' => 'perm:assets.catalogue']);
     $routes->group('assets', ['filter' => 'perm:assets.view'], static function ($routes) {
         $routes->get('/', 'AssetController::index');

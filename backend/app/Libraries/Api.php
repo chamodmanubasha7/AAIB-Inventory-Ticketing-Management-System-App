@@ -14,7 +14,7 @@ use CodeIgniter\Pager\Pager;
 final class Api
 {
     /** Never leave the server, whatever a query has selected. */
-    private const SECRET = ['password_hash', 'password', 'password_confirm', 'token', 'token_hash', 'selector', 'stored_name', 'remember_token', 'auth_mark'];
+    private const SECRET = ['password_hash', 'password', 'password_confirm', 'token', 'token_hash', 'selector', 'stored_name', 'push_token', 'remember_token', 'auth_mark'];
 
     /** Names of files in the private upload folder: only their start is sent, which tells the browser when a picture changed. */
     private const FILE_NAMES = ['profile_image', 'logo_file'];

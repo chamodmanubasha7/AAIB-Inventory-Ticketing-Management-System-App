@@ -16,31 +16,51 @@ class AuthController extends BaseController
 {
     public const PASSWORD_RULES = 'required|max_length[72]|strong_password';
 
+    private const LOGIN_FIELDS = ['email' => ['E-mail', 'required|valid_email|max_length[150]'], 'password' => ['Password', 'required|max_length[255]']];
+
     /** Settings that pages use and everybody may know */
     private const PUBLIC_SETTINGS = ['org_name', 'org_short_name', 'system_name', 'currency', 'ticket_feedback_scale', 'ticket_reopen_days', 'maintenance_reminder_days', 'maintenance_job_limit'];
 
     public function login()
     {
-        $data = $this->check(['email' => ['E-mail', 'required|valid_email|max_length[150]'], 'password' => ['Password', 'required|max_length[255]']]);
+        $data = $this->check(self::LOGIN_FIELDS);
+        $this->limited($data['email'], fn () => service('auth')->attempt($data['email'], (string) $this->body('password')));
+        if ($this->post('remember') === '1') {
+            service('auth')->rememberBrowser();
+        }
 
+        return $this->ok($this->session(), 'You are signed in.');
+    }
+
+    /** The mobile application gets a token instead of a session cookie. It is shown only in this answer. */
+    public function mobileLogin()
+    {
+        $data = $this->check(self::LOGIN_FIELDS + [
+            'device_name' => ['Phone', 'required|max_length[100]'], 'platform' => ['Platform', 'required|in_list[android,ios]'], 'app_version' => ['Version', 'permit_empty|max_length[30]'],
+        ]);
+        $token = $this->limited($data['email'], fn () => service('auth')->attemptMobile($data['email'], (string) $this->body('password'), $data['device_name'], $data['platform'], $data['app_version']));
+
+        return $this->ok(['accessToken' => $token] + $this->session(), 'You are signed in.');
+    }
+
+    /** Runs a sign-in attempt, unless there were too many. */
+    private function limited(string $email, callable $attempt): mixed
+    {
         // Five tries per account and address and twenty per address in five minutes,
         // and thirty per account in an hour, wherever they come from.
         $ip       = $this->request->getIPAddress();
         $throttle = service('throttler');
-        $account  = md5('login-account' . strtolower($data['email']));
-        if (! $throttle->check(md5('login' . $ip), 20, 300) || ! $throttle->check(md5('login' . $ip . strtolower($data['email'])), 5, 300) || ! $throttle->check($account, 30, HOUR)) {
+        $account  = md5('login-account' . strtolower($email));
+        if (! $throttle->check(md5('login' . $ip), 20, 300) || ! $throttle->check(md5('login' . $ip . strtolower($email)), 5, 300) || ! $throttle->check($account, 30, HOUR)) {
             $this->fail('Too many attempts. Wait a few minutes and try again.', 429);
         }
-        if (! service('auth')->attempt($data['email'], (string) $this->body('password'))) {
+        if (! $result = $attempt()) {
             $this->fail('The e-mail or password is not correct, or the account is inactive.', 401);
         }
-        if ($this->post('remember') === '1') {
-            service('auth')->rememberBrowser();
-        }
         $throttle->remove($account);
-        $throttle->remove(md5('login' . $ip . strtolower($data['email'])));
+        $throttle->remove(md5('login' . $ip . strtolower($email)));
 
-        return $this->ok($this->session(), 'You are signed in.');
+        return $result;
     }
 
     public function logout()
@@ -60,13 +80,14 @@ class AuthController extends BaseController
     {
         $auth = service('auth');
         $user = $auth->user();
+        $csrf = $auth->deviceId() ? null : csrf_hash(); // a phone has no session
         if ($user['must_change_password']) {
-            return ['user' => array_intersect_key($user, array_flip(['id', 'full_name', 'role_name', 'must_change_password', 'profile_image'])), 'permissions' => [], 'settings' => $this->publicSettings(), 'csrf' => csrf_hash(), 'timezone' => app_timezone()];
+            return ['user' => array_intersect_key($user, array_flip(['id', 'full_name', 'role_name', 'must_change_password', 'profile_image'])), 'permissions' => [], 'settings' => $this->publicSettings(), 'csrf' => $csrf, 'timezone' => app_timezone()];
         }
 
         return [
             'user' => $user, 'permissions' => $auth->permissions(), 'branchScope' => $auth->branchScope(), 'scopeName' => scope_name(),
-            'unread' => model(NotificationModel::class)->unreadCount(), 'settings' => $this->publicSettings(), 'lists' => $this->lists(), 'csrf' => csrf_hash(), 'timezone' => app_timezone(),
+            'unread' => model(NotificationModel::class)->unreadCount(), 'settings' => $this->publicSettings(), 'lists' => $this->lists(), 'csrf' => $csrf, 'timezone' => app_timezone(),
         ];
     }
 
