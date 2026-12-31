@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The server sends its messages to this channel -->
+    <string name="notification_channel" translatable="false">aaib_notifications</string>
+    <string name="notification_channel_name">Tickets, equipment and maintenance</string>
+</resources>
