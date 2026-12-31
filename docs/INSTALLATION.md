@@ -227,7 +227,7 @@ The last line copies the backups to another drive. Do that every day. Restoring:
 
 ## 8. Git and GitHub
 
-The project is on <https://github.com/chamodmanubasha7/AAIB-Inventory-Ticketing-Management-System>. Downloading it, branches, daily work and pull requests are described
+The project is on <https://github.com/chamodmanubasha7/AAIB-Inventory-Ticketing-Management-System-App>. Downloading it, branches, daily work and pull requests are described
 in [DEVELOPMENT-GUIDELINES.md](DEVELOPMENT-GUIDELINES.md).
 
 **Check that no secret is included** before you push. The first command must show nothing. The second must show three lines.

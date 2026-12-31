@@ -55,7 +55,8 @@ installed development system, **P** = in the production containers on this compu
 | Limitation | Effect or way around |
 |---|---|
 | No import of existing assets | They are entered one by one |
-| No barcode or QR code, no depreciation, no sheets for counting stock | Not part of the requirements so far |
+| The mobile application reads QR codes and barcodes that hold the asset number or serial number, but the system does not print labels | Labels have to be made with another program |
+| No depreciation, no sheets for counting stock | Not part of the requirements so far |
 | English only | – |
 | One role for each person | Create a combined role |
 | No second factor at sign-in, no virus scan | See [SECURITY_AUDIT.md](SECURITY_AUDIT.md#3-remaining-risks) |

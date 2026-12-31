@@ -1,6 +1,8 @@
-# Working together on frontend and backend
+# Working together on frontend, backend and mobile application
 
-For the two developers of the project. The goal: both work at the same time, and nobody overwrites the work of the other.
+For the developers of the project. The goal: all work at the same time, and nobody overwrites the work of the other.
+
+Frontend developer? Begin with the short page [FRONTEND-GUIDE.md](FRONTEND-GUIDE.md).
 
 ## Who does what
 
@@ -19,6 +21,11 @@ For the two developers of the project. The goal: both work at the same time, and
 - Never connect to MySQL, and never write a password or key into a file. Everybody can read the files of the frontend.
 - Do not repeat business rules in JavaScript. The backend decides what is allowed; the page shows its message.
 - Hiding a button is not protection. The backend checks every permission itself.
+
+### Mobile application
+
+Branch `feature/mobile-app`, own folder `mobile/`. The rules for the frontend apply here too: only the API, no invented fields, no business rules, no passwords in files. How to start: [MOBILE-SETUP.md](MOBILE-SETUP.md).
+A change of an endpoint also changes the phones that have an older version of the application: only add fields, or agree on `/api/v2/`.
 
 ### Rules for the backend
 
@@ -42,8 +49,8 @@ For the two developers of the project. The goal: both work at the same time, and
 Needs [Git](https://git-scm.com/download/win) and [Docker Desktop](https://www.docker.com/products/docker-desktop/). In PowerShell:
 
 ```powershell
-git clone https://github.com/chamodmanubasha7/AAIB-Inventory-Ticketing-Management-System.git
-cd AAIB-Inventory-Ticketing-Management-System
+git clone https://github.com/chamodmanubasha7/AAIB-Inventory-Ticketing-Management-System-App.git
+cd AAIB-Inventory-Ticketing-Management-System-App
 git switch feature/frontend-design          # backend developer: feature/backend-development
 
 git config user.name  "Your Name"

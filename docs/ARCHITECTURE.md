@@ -24,7 +24,7 @@ State: 31 December 2026, after the division into frontend and backend ([RESTRUCT
 | Services | 29 files, with the business rules |
 | Models | 40 files, for searches and lists |
 | Views | 7 PHP files, only for what the server itself writes: PDF, e-mail, command-line errors |
-| Endpoints | 257, in one file, `backend/app/Config/Routes.php`; everything except sign-in, password reset, logo and health check needs a signed-in user. List: [API-CONTRACT.md](API-CONTRACT.md) |
+| Endpoints | 263, in one file, `backend/app/Config/Routes.php`; everything except sign-in, password reset, logo and health check needs a signed-in user. List: [API-CONTRACT.md](API-CONTRACT.md) |
 | Migrations | 11, creating 55 tables |
 | Seeders | `InitialSeeder` (needed data), `SuperAdminSeeder` (first administrator), `DemoSeeder` (test accounts, refuses production) |
 | Environment | Docker Compose: `frontend`, `backend`, `db`, `phpmyadmin`. Production: `proxy`, `frontend`, `backend`, `db`, see [DEPLOYMENT.md](DEPLOYMENT.md) |
@@ -251,6 +251,10 @@ same moment get different numbers. The unique key is the second safeguard. A num
 - The session number is in a cookie that scripts cannot read (`HttpOnly`), limited to this address (`SameSite=Lax`), in production sent over HTTPS only (`Secure`). Nothing about the sign-in is kept in `localStorage`.
 - The session number changes at sign-in, sign-out and password change, not by time: pages send several requests at once, and a change in between would sign people out.
 
+**Mobile application.** It has no session and no cookie. The sign-in returns a random token, which the phone keeps in the Android Keystore or the iOS Keychain and sends as `Authorization: Bearer …`. The database holds only its hash
+(`mobile_devices`). It ends after 30 days without use, after 180 days at the latest, and at once with the sign-out, a new password, deactivation, or when the user signs out a lost phone. A request with a token is judged only by the token,
+so it needs no CSRF token; a request without one still does.
+
 ### Three checks
 
 A request has to pass all three. Hiding a button is only for convenience.
@@ -320,7 +324,7 @@ backend/                         CodeIgniter 4, answers only with JSON and files
 │   ├── Controllers/Api/         One controller for each kind of record; BaseController, MasterController
 │   ├── Database/                Migrations, Seeds
 │   ├── Exceptions/              ApiException, BusinessException (a broken rule, shown to the user as a message)
-│   ├── Filters/                 AuthFilter, PermissionFilter, SecurityHeadersFilter
+│   ├── Filters/                 AuthFilter, CsrfFilter, PermissionFilter, SecurityHeadersFilter
 │   ├── Helpers/, Language/en/
 │   ├── Libraries/               Api (form of the answers), ApiExceptionHandler
 │   ├── Models/                  BaseModel and one model for each list
@@ -337,6 +341,7 @@ docker/
 ├── mysql/, production/          First start of the database; HTTPS proxy
 ├── secrets/, certs/             Never shared
 └── setup.ps1, setup-production.ps1, setup-production.sh
+mobile/                          Mobile application (Flutter), see MOBILE-SETUP.md
 docs/                            This documentation
 docker-compose.yml               Development
 docker-compose.production.yml    Production
@@ -382,7 +387,7 @@ Suggested order: answer the questions in section 8 → trial in one branch → a
 | Who approves stock changes, requests and transfers? Does it depend on the value? | One approval, no value limit; purchases need no approval |
 | Who confirms that a transferred asset has arrived? | The Branch Manager of the receiving branch, or an Inventory Officer or administrator if the branch has no manager |
 | How do existing assets get into the system? | One by one; there is no import from Excel |
-| Does AAIB have its own asset numbers or labels? | The system creates numbers; no barcode or QR code |
+| Does AAIB have its own asset numbers or labels? | The system creates numbers. The mobile application reads codes with the asset number or serial number; printing labels is not part of the system |
 | Is depreciation or a link to the accounts needed? | Only the purchase cost is kept |
 | Are regular stock counts needed? | Only single adjustments; no counting sheets |
 | What if fewer pieces arrive than were sent? | The full quantity is received; record the difference as an adjustment |

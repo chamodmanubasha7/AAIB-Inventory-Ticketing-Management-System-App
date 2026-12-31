@@ -38,6 +38,7 @@ No SQL injection, no script injection, no way around a permission and no secret 
 | Reset link: 60 minutes, once, stored as hash; same answer for unknown addresses | Yes | Test |
 | "Remember me": only a hash is stored, ends with sign-out and password change | Yes | Test |
 | Limits for sign-in and reset | Yes | Test |
+| Token of the mobile application: only a hash is stored, ends with sign-out, new password, deactivation and after 30 days without use | Yes | `MobileTest` |
 | Second factor (code from a phone) | **Not available** | – |
 
 ### Authorization

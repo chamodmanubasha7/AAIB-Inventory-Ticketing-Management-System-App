@@ -118,11 +118,15 @@ erDiagram
     users ||--o{ notification_preferences : "e-mail per category"
     notifications |o--o{ notification_logs : "sent as"
     users |o--o{ notification_templates : changed
+    users ||--o{ mobile_devices : "signed in on"
     users ||--o{ report_export_logs : exported
     users |o--o{ audit_logs : did
 ```
 
 `scheduled_notification_logs` stands alone: one line for each run of an automatic job; runs without work share a line.
+
+A row in `mobile_devices` is one phone that is signed in to the mobile application. It holds the hash of its token and its address at Firebase, and disappears with the sign-out. The columns `push_*` of `notifications` are the
+queue of the push messages.
 
 ## Main relationships
 

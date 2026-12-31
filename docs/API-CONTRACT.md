@@ -1,6 +1,6 @@
 # API contract between frontend and backend
 
-For the two developers. It says exactly what the frontend may send and what the backend answers, for all 257 endpoints. **Do not invent an address or a field:** if something is
+For the developers of frontend, backend and mobile application. It says exactly what they may send and what the backend answers, for all 263 endpoints. **Do not invent an address or a field:** if something is
 missing here, ask for it first (see [Changing the contract](#changing-the-contract)).
 
 All endpoints below **exist and are tested**. [Planned endpoints](#planned-endpoints) are listed apart. The descriptions were generated from the routes, the validation rules and the answers recorded
@@ -31,9 +31,10 @@ Adding a field does not break anything. **Renaming or removing** a field, or mak
 | | |
 |---|---|
 | Base address | `/api`, on the same address as the pages, for example `http://localhost:8080/api/assets`. It is set once, as `API_BASE_URL` in `frontend/assets/js/api.js` |
+| Version | `/api/v1/…` is the same as `/api/…`. The mobile application uses `/api/v1/`, so that a later version 2 can exist beside it |
 | Body | JSON (`Content-Type: application/json`), or `multipart/form-data` when files are sent |
 | Answer | JSON, except for files |
-| Sign-in | Session cookie `aaib_session` (HttpOnly, SameSite=Lax, in production also Secure). There are no keys or tokens to store |
+| Sign-in | Session cookie `aaib_session` (HttpOnly, SameSite=Lax, in production also Secure); the browser has no keys or tokens to store. The mobile application uses a token instead, see [Sign-in of the mobile application](#sign-in-of-the-mobile-application) |
 
 Every answer has the same form:
 
@@ -92,6 +93,15 @@ $me  = Invoke-RestMethod http://localhost:8080/api/auth/login -WebSession $s -Me
 Invoke-RestMethod http://localhost:8080/api/assets -WebSession $s
 ```
 
+### Sign-in of the mobile application
+
+1. `POST /api/v1/auth/mobile/login` returns `data.accessToken` once. The application keeps it in the Android Keystore or the iOS Keychain.
+2. Every further request has the header `Authorization: Bearer <accessToken>`. No cookie and no CSRF token are needed. A request with this header is judged only by its token, never by a session cookie.
+3. The token ends 30 days after the last use, at the latest 180 days after the sign-in, and at once with `POST /api/v1/auth/logout`, a new password on another device, signing out the phone in the list, or
+   deactivation of the account. The answer is then 401 `signed_out`.
+
+The database holds only a SHA-256 hash of the token. All endpoints below work with it, with the same permissions as in the browser.
+
 ### Fields and permissions
 
 In the field tables, `–` under *Required* means optional, or needed only in some cases; *depends* means it depends on another field. If something is missing, the answer says what.
@@ -117,7 +127,7 @@ endpoint can return** (401, 403, 404, 500 …) are in the table above and not re
 
 ## Contents
 
-- [Sign-in and account](#sign-in-and-account) (9)
+- [Sign-in and account](#sign-in-and-account) (14)
 - [System](#system) (2)
 - [Dashboards and search](#dashboards-and-search) (6)
 - [Users](#users) (9)
@@ -125,7 +135,7 @@ endpoint can return** (401, 403, 404, 500 …) are in the table above and not re
 - [Branches, locations, departments](#branches-locations-departments) (24)
 - [Categories](#categories) (16)
 - [Suppliers](#suppliers) (8)
-- [Assets](#assets) (15)
+- [Assets](#assets) (16)
 - [Stock](#stock) (18)
 - [Purchases](#purchases) (6)
 - [Equipment requests](#equipment-requests) (8)
@@ -150,6 +160,11 @@ endpoint can return** (401, 403, 404, 500 …) are in the table above and not re
 | POST | `/api/auth/reset-password` | public |
 | POST | `/api/auth/logout` | signed in |
 | POST | `/api/auth/change-password` | signed in |
+| POST | `/api/auth/mobile/login` | public |
+| POST | `/api/auth/mobile/forgot-password` | public |
+| GET | `/api/auth/devices` | signed in |
+| DELETE | `/api/auth/devices/{id}` | signed in |
+| PUT | `/api/auth/push-token` | signed in, only with a token |
 | GET | `/api/profile` | signed in |
 | PUT | `/api/profile` | signed in |
 
@@ -363,6 +378,51 @@ Message on success: “Your password was changed. Other sessions were signed out
 
 - **Answer:** 200, `data`: `redirect`
 - **Errors:** 409 “The current password is not correct.”; 422 a field is wrong
+
+### POST /api/auth/mobile/login
+
+Message on success: “You are signed in.”
+
+- **Sign-in:** not needed, no CSRF token
+- **Body:**
+
+| Field | Required | Meaning |
+|---|---|---|
+| `email`, `password` | yes | As in `/api/auth/login` |
+| `device_name` | yes | Name in the list of phones, at most 100 characters |
+| `platform` | yes | `android` or `ios` |
+| `app_version` | – | at most 30 characters |
+
+- **Answer:** 200, `data`: `accessToken`, and the same fields as `/api/auth/login`; `csrf` is `null`
+- **Errors:** 401 “The e-mail or password is not correct, or the account is inactive.”; 429 too many attempts, counted together with the sign-in in the browser; 422 a field is wrong
+
+### POST /api/auth/mobile/forgot-password
+
+The same as `/api/auth/forgot-password`, without a CSRF token. The link in the e-mail opens the page of the web application.
+
+### GET /api/auth/devices
+
+Phones on which the user is signed in.
+
+- **Sign-in:** needed. **Permission:** none, every employee
+- **Answer:** 200, `data`: `rows[]` (id, device_name, platform, app_version, last_used_at, last_ip, created_at, is_push_on, is_current)
+
+### DELETE /api/auth/devices/{id}
+
+Message on success: “The phone was signed out.”
+
+- **Sign-in:** needed. **Permission:** none, only own phones
+- **Answer:** 200, no `data`
+- **Errors:** 404 no such phone, or not yours
+
+### PUT /api/auth/push-token
+
+Message on success: “Saved.”
+
+- **Sign-in:** needed, with a token. **Permission:** none, every employee
+- **Body:** `push_token`: address of the phone at Firebase, at most 512 characters; empty stops the messages
+- **Answer:** 200, no `data`
+- **Errors:** 409 “Only the mobile application can do this.”; 422 a field is wrong
 
 ### GET /api/profile
 
@@ -1408,6 +1468,7 @@ Message on success: “Supplier deleted.”
 | DELETE | `/api/assets/{id}` | `assets.manage` |
 | DELETE | `/api/assets/{id}/files/{fileId}` | `assets.manage` |
 | GET | `/api/catalogue` | `assets.catalogue` |
+| GET | `/api/asset-lookup` | `assets.view` or `assets.catalogue` |
 
 <details><summary><b>Examples of requests and answers</b></summary>
 
@@ -1504,6 +1565,16 @@ Answer:
 ```
 
 </details>
+
+### GET /api/asset-lookup
+
+Finds one asset by the asset number or serial number that a phone has scanned.
+
+- **Sign-in:** needed. **Permission:** `assets.view` or `assets.catalogue`
+- **Query:** `code` (needed, at most 100 characters)
+- **Answer:** 200, `data`: `a` (id, asset_code, name, description, model, manufacturer, serial_number, asset_condition, status, category_name, branch_name, location_name; with `full` also warranty_expiry, department_name, holder_name),
+  `full` (the whole record may be opened), `mine` (issued to the user), `requestable`
+- **Errors:** 404 no such asset, or in another branch; 422 `code` is missing
 
 ### GET /api/asset-history
 

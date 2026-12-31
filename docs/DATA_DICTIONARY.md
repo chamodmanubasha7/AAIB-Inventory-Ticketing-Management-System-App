@@ -1,6 +1,6 @@
 # Data dictionary
 
-All 55 tables, 618 columns and 148 foreign keys, read from a database created by the migrations on 30 December 2026.
+All 56 tables, 633 columns and 149 foreign keys, read from a database created by the migrations on 31 December 2026.
 The migrations in `backend/app/Database/Migrations` are the source; change tables only with a new migration.
 
 - Engine InnoDB, character set utf8mb4.
@@ -21,6 +21,7 @@ erDiagram
     departments |o--o{ users : department_id
     users ||--o{ remember_tokens : user_id
     users ||--o{ password_resets : user_id
+    users ||--o{ mobile_devices : user_id
     branches ||--o{ locations : branch_id
     categories ||--o{ assets : category_id
     suppliers |o--o{ assets : supplier_id
@@ -1520,12 +1521,36 @@ Messages for one user, with e-mail status.
 | email_status | enum('none','queued','sent','failed') | no | `none` |  |
 | email_attempts | tinyint unsigned | no | `0` |  |
 | email_next_at | datetime | yes |  |  |
+| push_status | enum('none','queued','sent','failed') | no | `none` |  |
+| push_attempts | tinyint unsigned | no | `0` |  |
+| push_next_at | datetime | yes |  |  |
 | read_at | datetime | yes |  |  |
 | archived_at | datetime | yes |  |  |
 | created_at | datetime | no |  |  |
 
 Unique together: (user_id, event_key)<br>
-Indexes: (created_at); (email_status, email_next_at); (user_id, archived_at, id); (user_id, read_at, id)
+Indexes: (created_at); (email_status, email_next_at); (push_status, push_next_at); (user_id, archived_at, id); (user_id, read_at, id)
+
+### mobile_devices
+
+Phones that are signed in to the mobile application.
+
+| Column | Type | Null | Default | Key |
+|---|---|---|---|---|
+| id | int unsigned | no | auto number | PK |
+| user_id | int unsigned | no |  | FK → users (cascade) |
+| selector | char(24) | no |  | UQ |
+| token_hash | char(64) | no |  |  |
+| device_name | varchar(100) | no |  |  |
+| platform | enum('android','ios') | no |  |  |
+| app_version | varchar(30) | yes |  |  |
+| push_token | varchar(512) | yes |  | UQ |
+| last_used_at | datetime | no |  |  |
+| last_ip | varchar(45) | yes |  |  |
+| expires_at | datetime | no |  |  |
+| created_at | datetime | no |  |  |
+
+Indexes: (expires_at)
 
 ### notification_preferences
 

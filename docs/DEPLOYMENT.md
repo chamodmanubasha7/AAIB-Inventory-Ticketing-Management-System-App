@@ -75,7 +75,7 @@ Docker opens its own ports past `ufw`. That is fine here, because only the proxy
 
 ```bash
 sudo mkdir -p /opt/aaib && sudo chown "$USER" /opt/aaib
-git clone https://github.com/chamodmanubasha7/AAIB-Inventory-Ticketing-Management-System.git /opt/aaib
+git clone https://github.com/chamodmanubasha7/AAIB-Inventory-Ticketing-Management-System-App.git /opt/aaib
 cd /opt/aaib
 ```
 
@@ -162,6 +162,9 @@ Password links and cookies are left out of the access logs.
 Outside monitoring can watch `/login`.
 
 **Another program for the schedule.** The backend container does it by itself. For cron instead, set `AAIB_SCHEDULER=off` and call `aaib:schedule` every minute.
+
+**Mobile application.** It uses the same server through `/api/v1/` and needs a valid HTTPS certificate. Building and signing it, and the Firebase key for push
+messages: [MOBILE-SETUP.md](MOBILE-SETUP.md). Without the key everything works except push messages.
 
 ## 5. Checklist after the installation
 
